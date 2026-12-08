@@ -1,0 +1,49 @@
+# Context: chat interface with a real AI API
+
+Mini-brief for a prototype chat interface that talks to a real language model through the Groq API, built with Next.js 16, React, TypeScript and Tailwind CSS (App Router). A small digital consultancy wants to explore internal AI interfaces. The goal is not only to get answers: it is to make the conversation data **visible and measurable** (token usage, accumulated cost and response metrics).
+
+## User
+
+A client stakeholder (and the tech lead) who wants to try a model and see what happens under the hood: how many tokens each exchange costs, how usage builds up over a session, and how fast the model answers. Visual polish is not graded; accurate, always up-to-date numbers are.
+
+## Flow
+
+1. The user types a message and sends it.
+2. The message is appended to the state and the **full conversation history** is sent to the app's own route `/api/chat` (the model API is stateless, so the client owns the history).
+3. The route calls Groq's `chat/completions` endpoint with `fetch` and returns the reply, the `usage` object and metrics.
+4. The UI shows the reply, adds the usage to the session totals and shows the extra metrics.
+5. Messages and totals are saved to `localStorage`, so a reload restores the session. A button clears both.
+
+## Architecture
+
+- **Client** (`'use client'` components and a `useChat` hook): state with `useState`, async flow with `async/await`, persistence with `useEffect` + `localStorage`.
+- **Server route** `src/app/api/chat/route.ts`: the only place that knows the API key. It reads `GROQ_API_KEY` from the server environment, calls Groq with `fetch` (no SDK) and sets `Authorization: Bearer <key>` and `Content-Type: application/json` manually.
+- **Types** in `src/types`: `ChatMessage`, `Usage` and the response of the route, shared by client and server.
+
+## Decisions
+
+- **Server proxy instead of a `NEXT_PUBLIC_` key:** any `NEXT_PUBLIC_` variable is inlined into the browser bundle, so the key would be public. The route keeps `GROQ_API_KEY` server-side. It still satisfies the assignment: Groq is called with `fetch` and a manual Bearer header, with no third-party SDK.
+- **Model:** a Llama model available on Groq's free plan, as the checklist says (the brief names a Qwen model; the checklist wins). The id lives in `GROQ_MODEL` and is confirmed against Groq's models endpoint with the real key before it is hard-coded anywhere.
+- **Secrets:** `.env.local` holds the real values and is ignored by git. `.env.example` lists the names with empty values. The key is never printed, logged or sent to the client.
+- **Errors:** the route turns 401, 429, 5xx and network failures into short readable messages. It never forwards the raw upstream body or the key.
+- **Persistence:** messages and session token totals are saved together, so the numbers stay consistent after a reload. Loading happens in `useEffect` on mount; the save effect must not run before the load, or it would overwrite the saved history with an empty list.
+- **Language:** the UI and docs are in English. The clear button keeps the label the assignment gives ("Borrar conversación").
+- **Layout:** the first version is generated with v0 and then adapted; unused dependencies it brings are removed.
+
+## Metrics definition
+
+- **Session totals:** sum of `usage.prompt_tokens`, `usage.completion_tokens` and `usage.total_tokens` over all replies of the session.
+- **Extra metrics (last reply):** model name, response time (measured by the route around the upstream call) and tokens per second (`completion_tokens` divided by the completion time Groq reports, falling back to the measured time).
+
+## Risks to keep in mind
+
+- The full history is resent every turn, so prompt tokens grow with the conversation and a long chat can reach the model's context limit or the free plan's rate limits (429).
+- Free-plan rate limits and model availability can change; the model id is configurable for that reason.
+
+## Out of scope
+
+Streaming responses, user accounts, server-side conversation storage, and a polished visual design.
+
+## v0 prompt
+
+Recorded in stage 2 when the layout is generated.
