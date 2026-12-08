@@ -22,7 +22,7 @@ const MessageItem = ({ message }: MessageItemProps) => {
           {isUser ? "You" : "Assistant"}
         </span>
         <p
-          className={`rounded-xl px-4 py-[13px] text-sm leading-relaxed break-words whitespace-pre-wrap ${
+          className={`rounded-xl px-4 py-[13px] text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap ${
             isUser
               ? "bg-secondary text-foreground"
               : "bg-accent text-foreground"

@@ -49,7 +49,7 @@ Commit: 37bd007
 
 ## Stage 3 — Groq client (server route)
 Output: `src/app/api/chat/route.ts` calling Groq with `fetch`
-Commit: pending
+Commit: 2d6c58b
 
 ### To do
 
@@ -70,17 +70,17 @@ Output: working chat against the route, with loading and error states
 Commit: pending
 
 ### To do
-- [ ] T4.1 Send messages with `async/await` — `fetch('/api/chat')` awaited in a handler, input cleared after send
-- [ ] T4.2 Manage messages and input with `useState` — user and assistant messages are visually distinct
-- [ ] T4.3 Send the full history on every call — request bodies of 3 consecutive turns contain 1, 3 and 5 messages
-- [ ] T4.4 Show a "thinking…" state while waiting — `useState` loading flag; send is disabled while pending
-- [ ] T4.5 Show readable errors — 401, 429, 500 and network failure render a clear message and the app keeps working
-- [ ] T4.6 Encapsulate logic in a `useChat` hook — components stay presentational
-- [ ] T4.7 Lint, build and browser test — all exit 0 and the flows pass against the mock
 
 ### Doing
 
 ### Done
+- [x] T4.2 Manage messages and input with `useState` — `useState` for messages, thinking and error in `src/hooks/useChat.ts`; user and assistant bubbles differ by label, alignment and colour (375px screenshots reviewed by the lead)
+- [x] T4.3 Send the full history on every call — request bodies of 3 consecutive turns held 1, 3 and 5 messages with keys exactly `role` and `content`; in the real run the second body held 3 messages and the reply made sense in context
+- [x] T4.4 Show a "thinking…" state while waiting — loading flag shown as "Thinking…" (`role=status`), send disabled while pending, indicator disappears afterwards; a late reply after "Borrar conversación" is dropped by comparing the `AbortController` ref
+- [x] T4.5 Show readable errors — mock 401, 429, 500, closed server, aborted fetch, HTML on 200 and HTML on 502 each render a readable message, keep the user message, and the next send works; the lead saw the 500 case in the 375px screenshot
+- [x] T4.6 Encapsulate logic in a `useChat` hook — all fetch and state logic lives in `src/hooks/useChat.ts` (106 lines) plus type guards in `src/lib/chatApiGuards.ts`; `ChatWorkspace` (63 lines) and the other components are presentational; `sampleChat.ts` deleted with no references left, usage panel shows 0 and "—" until stage 5
+- [x] T4.7 Lint, build and browser test — `npm run lint`, `npx tsc --noEmit`, `npm run build`, `npm run test:route` exit 0 (lead re-run); 15 browser checks passed against the mock; `scrollWidth` equals the viewport at 375, 768 and 1280; a search of the repo for the key value outside `.env.local` finds 0 files and `.next/static` has 0 matches for `GROQ_API_KEY` and `gsk_`. Real run: 2-turn conversation succeeded only after a real provider 429 and a retry (4 real calls in total); the app showed the rate-limit message correctly
+- [x] T4.1 Send messages with `async/await` — `useChat.send` awaits `fetch('/api/chat')`; the draft is cleared on submit; whitespace-only input sends nothing and a double Enter or double click sends once (agent's Playwright against a mock)
 
 ## Stage 5 — Token usage and metrics
 Output: usage panel with session totals and extra metrics

@@ -7,18 +7,20 @@ import EmptyState from "@/components/EmptyState";
 import MessageList from "@/components/MessageList";
 import TopBar from "@/components/TopBar";
 import UsagePanel from "@/components/UsagePanel";
-import {
-  sampleLast,
-  sampleMessages,
-  sampleResponses,
-  sampleTotals,
-} from "@/lib/sampleChat";
+import { useChat } from "@/hooks/useChat";
+import type { UsageTotals } from "@/types/chat";
 
-const noop = () => {};
+// Stage 5 replaces these with real usage data.
+const emptyTotals: UsageTotals = { prompt: 0, completion: 0, total: 0 };
 
 const ChatWorkspace = () => {
   const [draft, setDraft] = useState("");
-  const messages = sampleMessages;
+  const { messages, thinking, error, send, clear } = useChat();
+
+  const submit = (text: string) => {
+    setDraft("");
+    void send(text);
+  };
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -28,19 +30,19 @@ const ChatWorkspace = () => {
           aria-labelledby="chat-title"
           className="flex min-h-[calc(100dvh-60px)] min-w-0 flex-1 flex-col bg-card min-[761px]:min-h-0"
         >
-          <ConversationHeader onClear={noop} />
+          <ConversationHeader onClear={clear} />
           <div className="min-h-[310px] flex-1 overflow-y-auto px-12 py-9 max-[1100px]:px-7 max-[760px]:px-5 max-[760px]:py-6">
             {messages.length === 0 ? (
-              <EmptyState onSelectSuggestion={noop} />
+              <EmptyState onSelectSuggestion={submit} />
             ) : (
-              <MessageList messages={messages} thinking={false} error="" />
+              <MessageList messages={messages} thinking={thinking} error={error} />
             )}
           </div>
           <Composer
             value={draft}
             onChange={setDraft}
-            onSubmit={noop}
-            disabled={false}
+            onSubmit={() => submit(draft)}
+            disabled={thinking}
           />
         </section>
         <aside
@@ -48,9 +50,9 @@ const ChatWorkspace = () => {
           className="w-80 flex-none border-l border-border bg-background max-[1100px]:w-[285px] min-[761px]:overflow-y-auto max-[760px]:w-full max-[760px]:border-t max-[760px]:border-l-0"
         >
           <UsagePanel
-            totals={sampleTotals}
-            last={sampleLast}
-            responses={sampleResponses}
+            totals={emptyTotals}
+            last={null}
+            responses={0}
           />
         </aside>
       </main>
