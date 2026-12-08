@@ -67,7 +67,7 @@ Commit: 2d6c58b
 
 ## Stage 4 — Chat state and conversation
 Output: working chat against the route, with loading and error states
-Commit: pending
+Commit: f7de9eb
 
 ### To do
 
@@ -87,15 +87,15 @@ Output: usage panel with session totals and extra metrics
 Commit: pending
 
 ### To do
-- [ ] T5.1 Accumulate prompt, completion and total tokens — after 3 mocked replies the totals equal the sum of the 3 `usage` objects
-- [ ] T5.2 Show the three totals in the panel — values in the DOM match the accumulated state
-- [ ] T5.3 Show extra metrics — model name, response time and tokens per second of the last reply
-- [ ] T5.4 Handle a reply without `usage` — totals do not become NaN and the UI does not crash
-- [ ] T5.5 Lint, build and browser test — all exit 0
 
 ### Doing
 
 ### Done
+- [x] T5.2 Show the three totals in the panel — panel shows prompt, completion and total tokens; the big number (134) and the "Total tokens" row agree; "Responses" is 3; `<progress>` max is 1 at zero totals
+- [x] T5.3 Show extra metrics — "Last reply" shows model (`mock-c`), response time (0.26 s) and tokens per second (82.4) of the latest reply and they changed between replies; `tokensPerSecond` null or invalid shows "—"
+- [x] T5.4 Handle a reply without `usage` — `readChatReply` in `src/lib/chatApiGuards.ts` is strict on `content` and tolerant on metrics: a body with missing, null, string, `{}`, NaN, Infinity, negative or string-valued usage keeps the message and changes no totals (9 cases in a scratchpad script, lead re-run exit 0, not in the repo). This path is defensive: the route answers 502 when Groq sends no `usage`, so such a body never reaches the client today
+- [x] T5.5 Lint, build and browser test — `npm run lint`, `npx tsc --noEmit`, `npm run build`, `npm run test:route` exit 0 (lead re-run); mock-only browser test, no real API calls; no NaN in the DOM, `scrollWidth` equals the viewport at 375, 768 and 1280; key not in the repo outside `.env.local` and 0 matches in `.next/static`
+- [x] T5.1 Accumulate prompt, completion and total tokens — `useChat` sums `usage.prompt`, `completion` and `total` per reply; mock replies with usage 11/7/18, 29/13/42 and 53/21/74 gave 93, 41 and 134 in the DOM (the sums, lead checked the arithmetic and the 1280px screenshot); `clear()` resets totals, last reply and counter, and a reply arriving after clear changes nothing
 
 ## Stage 6 — Session persistence
 Output: history and totals survive a page reload, with a clear button

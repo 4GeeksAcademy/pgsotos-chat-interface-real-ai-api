@@ -8,14 +8,11 @@ import MessageList from "@/components/MessageList";
 import TopBar from "@/components/TopBar";
 import UsagePanel from "@/components/UsagePanel";
 import { useChat } from "@/hooks/useChat";
-import type { UsageTotals } from "@/types/chat";
-
-// Stage 5 replaces these with real usage data.
-const emptyTotals: UsageTotals = { prompt: 0, completion: 0, total: 0 };
 
 const ChatWorkspace = () => {
   const [draft, setDraft] = useState("");
-  const { messages, thinking, error, send, clear } = useChat();
+  const { messages, thinking, error, totals, last, responses, send, clear } =
+    useChat();
 
   const submit = (text: string) => {
     setDraft("");
@@ -49,11 +46,7 @@ const ChatWorkspace = () => {
           aria-label="Usage"
           className="w-80 flex-none border-l border-border bg-background max-[1100px]:w-[285px] min-[761px]:overflow-y-auto max-[760px]:w-full max-[760px]:border-t max-[760px]:border-l-0"
         >
-          <UsagePanel
-            totals={emptyTotals}
-            last={null}
-            responses={0}
-          />
+          <UsagePanel totals={totals} last={last} responses={responses} />
         </aside>
       </main>
     </div>

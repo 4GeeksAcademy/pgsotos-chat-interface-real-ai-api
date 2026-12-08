@@ -15,6 +15,15 @@ export type ChatApiSuccess = {
   tokensPerSecond: LastResponseMetrics["tokensPerSecond"];
 };
 
+/** What the client reads from a reply: the text, plus metrics when valid. */
+export type ChatReply = {
+  content: string;
+  /** null when the reply carried no usable `usage` (nothing is counted). */
+  usage: UsageTotals | null;
+  /** null when model or latency were unusable (the panel keeps its last value). */
+  last: LastResponseMetrics | null;
+};
+
 /** Body of any failed POST /api/chat response. */
 export type ChatApiError = { error: string };
 

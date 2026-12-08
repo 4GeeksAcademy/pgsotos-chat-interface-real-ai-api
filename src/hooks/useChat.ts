@@ -1,9 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isChatApiError, isChatApiSuccess } from "@/lib/chatApiGuards";
-import type { ChatRequestBody } from "@/types/chat-api";
-import type { ChatMessage, ChatRole } from "@/types/chat";
+import { isChatApiError, readChatReply } from "@/lib/chatApiGuards";
+import type { ChatReply, ChatRequestBody } from "@/types/chat-api";
+import type {
+  ChatMessage,
+  ChatRole,
+  LastResponseMetrics,
+  UsageTotals,
+} from "@/types/chat";
 
 const NETWORK_ERROR =
   "Could not reach the server. Check your connection and try again.";
@@ -14,11 +19,16 @@ export type UseChat = {
   messages: ChatMessage[];
   thinking: boolean;
   error: string;
+  totals: UsageTotals;
+  last: LastResponseMetrics | null;
+  responses: number;
   send: (text: string) => Promise<void>;
   clear: () => void;
 };
 
-type Reply = { content: string; error?: never } | { error: string; content?: never };
+type Reply = ({ error?: never } & ChatReply) | { error: string; content?: never };
+
+const ZERO_TOTALS: UsageTotals = { prompt: 0, completion: 0, total: 0 };
 
 async function requestReply(
   history: ChatRequestBody,
@@ -31,7 +41,8 @@ async function requestReply(
     signal,
   });
   const data: unknown = await response.json().catch(() => null);
-  if (response.ok && isChatApiSuccess(data)) return { content: data.content };
+  const parsed = response.ok ? readChatReply(data) : null;
+  if (parsed !== null) return parsed;
   if (isChatApiError(data)) return { error: data.error };
   return {
     error: response.ok
@@ -44,6 +55,9 @@ export function useChat(): UseChat {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [thinking, setThinking] = useState(false);
   const [error, setError] = useState("");
+  const [totals, setTotals] = useState<UsageTotals>(ZERO_TOTALS);
+  const [last, setLast] = useState<LastResponseMetrics | null>(null);
+  const [responses, setResponses] = useState(0);
   // Refs mirror state so handlers always read the latest value synchronously.
   const messagesRef = useRef<ChatMessage[]>([]);
   const controllerRef = useRef<AbortController | null>(null);
@@ -79,8 +93,21 @@ export function useChat(): UseChat {
       if (controllerRef.current !== controller) return;
       controllerRef.current = null;
       setThinking(false);
-      if (reply.content !== undefined) append("assistant", reply.content);
-      else setError(reply.error);
+      if (reply.content === undefined) {
+        setError(reply.error);
+        return;
+      }
+      append("assistant", reply.content);
+      const { usage, last: metrics } = reply;
+      // No usable usage: show the message but leave every metric untouched.
+      if (usage === null) return;
+      if (metrics !== null) setLast(metrics);
+      setTotals((prev) => ({
+        prompt: prev.prompt + usage.prompt,
+        completion: prev.completion + usage.completion,
+        total: prev.total + usage.total,
+      }));
+      setResponses((count) => count + 1);
     },
     [append],
   );
@@ -92,6 +119,9 @@ export function useChat(): UseChat {
     setMessages([]);
     setError("");
     setThinking(false);
+    setTotals(ZERO_TOTALS);
+    setLast(null);
+    setResponses(0);
   }, []);
 
   useEffect(
@@ -102,5 +132,5 @@ export function useChat(): UseChat {
     [],
   );
 
-  return { messages, thinking, error, send, clear };
+  return { messages, thinking, error, totals, last, responses, send, clear };
 }
