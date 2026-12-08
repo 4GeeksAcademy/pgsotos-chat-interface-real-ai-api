@@ -100,7 +100,7 @@ Commit: 75ac145
 
 ## Stage 6 — Session persistence
 Output: history and totals survive a page reload, with a clear button
-Commit: pending
+Commit: 07523b2
 
 ### To do
 
@@ -119,13 +119,13 @@ Output: reviewed repo, public, merged to `main`
 Commit: pending
 
 ### To do
-- [ ] T7.1 README — setup, env variables, architecture and the security note about the key
-- [ ] T7.2 Secret scan — no key pattern in the working tree or in `git log -p`; `.env.local` never tracked
-- [ ] T7.3 Run `code-reviewer` on the diff — no critical or high findings left
-- [ ] T7.4 Responsive and accessibility pass — 375/768/1280 screenshots reviewed, labelled input, live region for new messages
 - [ ] T7.5 Push, PR to `develop`, merge to `main` — developer confirms the push; `main` and `develop` have identical trees
 - [ ] T7.6 Update the workspace `AGENTS.md` — project, commits, caveats and pending platform steps recorded
 
 ### Doing
 
 ### Done
+- [x] T7.1 README — `README.md` rewritten: quick start, environment table, flow diagram, error table, scripts, security notes, model note, v0 origin and known limits; Node requirement (20.9+) and error statuses checked against Next's `engines` and `src/lib/groqErrors.ts`; test count and history limits updated after the last fixes
+- [x] T7.2 Secret scan — lead re-run: the key value appears in 0 files outside `.env.local`, 0 times in `git log -p --all`, 0 matches of `gsk_` followed by 20 or more characters in history, 0 matches in `.next/static`; `.env.local` is not tracked and only `.env.example` is; gitleaks reported no leaks on every commit
+- [x] T7.4 Responsive and accessibility pass — agent's Playwright runs at 375, 768 and 1280 px: `scrollWidth` equals the viewport at the three widths in stages 2, 4, 5, 6 and 7; lead reviewed 375px and 1280px screenshots (layout, stacked panel on mobile, two columns on desktop); accessibility: labelled textarea, `aria-live` on the message list only, `role=status` for thinking and `role=alert` for errors outside it, Enter and Shift+Enter, contrast of the muted text at least 4.5 to 1. Not tested: a real screen reader, axe, and the 768px screenshot was measured but not viewed by the lead
+- [x] T7.3 Run `code-reviewer` on the diff — two `code-reviewer` passes. First: 0 critical, 2 high (chat locked by the 40-message and 4000-character limits; open proxy), 5 medium; all fixed (limits in `src/lib/chatLimits.ts`, `Content-Type`/`Origin`/size guards, loopback-only base URL, key shape check, stricter storage validation, contrast `#5b6e74` at 5.35, 4.98 and 4.63 to 1, live region on the list only). Second: 1 high that the fixes introduced (stored chats over 100 messages wiped on reload) plus medium findings (40 long messages above the 200 KB cap, whole body read before the size check, stale docs, `redirect`); fixed with the last-100 cap, `buildHistoryWindow` (150 KB), chunked body read and `redirect: "error"`. No third pass: the lead verified the final tree with commands (lint, build, `tsc`, `test:route` 49 of 49, browser run with 120 messages of about 30000 characters: bodies at most 150000 bytes, no 400 or 413, reload keeps 100 messages)

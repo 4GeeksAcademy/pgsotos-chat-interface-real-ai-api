@@ -1,8 +1,6 @@
+import { MAX_ASSISTANT_CONTENT, MAX_MESSAGES, MAX_USER_CONTENT } from "@/lib/chatLimits";
 import { isRecord } from "@/lib/guards";
 import type { ChatRequestBody, ChatRequestMessage } from "@/types/chat-api";
-
-export const MAX_MESSAGES = 40;
-export const MAX_CONTENT_LENGTH = 4000;
 
 export type ParsedChatRequest =
   | { ok: true; messages: ChatRequestBody }
@@ -37,8 +35,9 @@ export function parseChatRequest(body: unknown): ParsedChatRequest {
     if (typeof content !== "string" || content.length === 0) {
       return fail(`Message ${position} must have non-empty text content.`);
     }
-    if (content.length > MAX_CONTENT_LENGTH) {
-      return fail(`Message ${position} is longer than ${MAX_CONTENT_LENGTH} characters.`);
+    const maxLength = role === "user" ? MAX_USER_CONTENT : MAX_ASSISTANT_CONTENT;
+    if (content.length > maxLength) {
+      return fail(`Message ${position} is longer than ${maxLength} characters.`);
     }
     messages.push({ role, content });
   }

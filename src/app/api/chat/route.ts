@@ -1,6 +1,7 @@
 import { parseChatRequest } from "@/lib/chatRequest";
 import { callGroq } from "@/lib/groqClient";
 import { NOT_CONFIGURED } from "@/lib/groqErrors";
+import { isValidApiKey, readChatBody } from "@/lib/requestGuards";
 import type { ChatApiError, ChatApiSuccess } from "@/types/chat-api";
 
 function errorResponse(status: number, error: string): Response {
@@ -10,18 +11,14 @@ function errorResponse(status: number, error: string): Response {
 
 export async function POST(request: Request): Promise<Response> {
   const apiKey = process.env.GROQ_API_KEY?.trim();
-  if (!apiKey) {
+  if (!isValidApiKey(apiKey)) {
     return errorResponse(NOT_CONFIGURED.status, NOT_CONFIGURED.message);
   }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return errorResponse(400, "The request body must be valid JSON.");
-  }
+  const read = await readChatBody(request);
+  if (!read.ok) return errorResponse(read.failure.status, read.failure.error);
 
-  const parsed = parseChatRequest(body);
+  const parsed = parseChatRequest(read.body);
   if (!parsed.ok) return errorResponse(400, parsed.error);
 
   const result = await callGroq(parsed.messages, apiKey, request.signal);

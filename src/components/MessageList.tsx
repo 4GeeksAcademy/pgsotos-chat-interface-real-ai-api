@@ -19,11 +19,11 @@ const MessageList = ({ messages, thinking, error }: MessageListProps) => {
   }, [messages.length, thinking, error]);
 
   return (
-    <div
-      aria-live="polite"
-      className="mx-auto flex w-full max-w-[850px] flex-col gap-6"
-    >
-      <ul className="mx-auto flex w-full max-w-[850px] flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-[850px] flex-col gap-6">
+      <ul
+        aria-live="polite"
+        className="mx-auto flex w-full max-w-[850px] flex-col gap-6"
+      >
         {messages.map((message) => (
           <MessageItem key={message.id} message={message} />
         ))}

@@ -1,10 +1,6 @@
-import { isRecord } from "@/lib/guards";
+import { isCount, isRecord } from "@/lib/guards";
 import type { UsageTotals } from "@/types/chat";
 import type { ChatApiSuccess } from "@/types/chat-api";
-
-function isCount(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0;
-}
 
 function computeTokensPerSecond(
   completionTokens: number,

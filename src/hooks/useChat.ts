@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isChatApiError, readChatReply } from "@/lib/chatApiGuards";
+import { MAX_MESSAGES } from "@/lib/chatLimits";
 import { clearChat, loadChat, saveChat } from "@/lib/chatStorage";
+import { buildHistoryWindow } from "@/lib/historyWindow";
 import type { ChatReply, ChatRequestBody } from "@/types/chat-api";
 import type {
   ChatMessage,
@@ -70,7 +72,8 @@ export function useChat(): UseChat {
   const append = useCallback((role: ChatRole, content: string) => {
     counterRef.current += 1;
     const message = { id: `msg-${counterRef.current}`, role, content };
-    messagesRef.current = [...messagesRef.current, message];
+    // Keep only the newest MAX_MESSAGES: what is saved must stay loadable.
+    messagesRef.current = [...messagesRef.current, message].slice(-MAX_MESSAGES);
     setMessages(messagesRef.current);
   }, []);
 
@@ -83,10 +86,8 @@ export function useChat(): UseChat {
       setError("");
       setThinking(true);
       append("user", trimmed);
-      const history = messagesRef.current.map(({ role, content }) => ({
-        role,
-        content,
-      }));
+      // The request carries a window of the conversation (count and byte limits).
+      const history = buildHistoryWindow(messagesRef.current);
       let reply: Reply;
       try {
         reply = await requestReply(history, controller.signal);

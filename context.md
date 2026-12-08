@@ -9,7 +9,7 @@ A client stakeholder (and the tech lead) who wants to try a model and see what h
 ## Flow
 
 1. The user types a message and sends it.
-2. The message is appended to the state and the **full conversation history** is sent to the app's own route `/api/chat` (the model API is stateless, so the client owns the history).
+2. The message is appended to the state and the **conversation history** (the whole conversation, trimmed to the last 40 messages and about 150 KB; see Review decisions) is sent to the app's own route `/api/chat` (the model API is stateless, so the client owns the history).
 3. The route calls Groq's `chat/completions` endpoint with `fetch` and returns the reply, the `usage` object and metrics.
 4. The UI shows the reply, adds the usage to the session totals and shows the extra metrics.
 5. Messages and totals are saved to `localStorage`, so a reload restores the session. A button clears both.
@@ -63,3 +63,13 @@ The generated code is kept verbatim in `docs/v0-output.md` (not compiled). v0 ex
 
 ### Visual styles
 The v0 ZIP (`app/globals.css`, `app/layout.tsx`) was used only as a visual reference. Its palette (teal primary `#285f68`), Geist fonts and layout proportions were rebuilt with Tailwind utilities. Not ported: `components/ui/*` (shadcn), `lucide-react`, `@vercel/analytics`, the `ai` SDK route that calls `openai/gpt-5.4-mini` (the real route is built in stage 3 with manual `fetch`), and invented status copy.
+
+## Review decisions (stage 7)
+
+- **Long conversations:** the model API is stateless, so the client resends history on every call. To avoid hitting the route limits, it sends the last 40 messages (`MAX_HISTORY_SENT`) and at most 150 KB of UTF-8 JSON (`MAX_HISTORY_BYTES`), always starting at a user message and always including the newest one (`src/lib/historyWindow.ts`). The screen and `localStorage` keep the last 100 messages (`MAX_MESSAGES`): older ones disappear as new ones arrive, so what is saved always loads. The route accepts up to 100 messages, 4000 characters per user message, 32000 per assistant message and a 200 KB body (`src/lib/chatLimits.ts`). The first limits (40 messages, 4000 characters for all messages) could lock a chat after one long reply; the code review found it, and the second review found that the stored history could exceed what the loader accepts and that 40 long messages could exceed the body cap.
+- **Route protection:** `Content-Type` must be JSON (415), a present `Origin` must match `Host` (403), the body is read in chunks and cut at 200 KB (413), and the Groq `fetch` uses `redirect: "error"` so the key never follows a redirect. There is no authentication and no rate limit: acceptable for a course prototype, required before a public deployment.
+- **Base URL override:** `GROQ_API_BASE_URL` (used by tests) is honored only for localhost, so the Bearer key cannot be redirected to another host.
+- **No `max_tokens`:** Qwen counts its reasoning inside that limit, so a low value could return empty answers.
+- **Missing `usage`:** the route returns the reply with `usage: null`; the client shows it and does not count it, so "Responses" can be lower than the replies on screen.
+- **Known gaps:** two open tabs do not sync (last write wins); after an error the draft is cleared and resending the same text duplicates the user message; there are no unit tests for the `useChat` hook, only the route test and manual browser runs.
+

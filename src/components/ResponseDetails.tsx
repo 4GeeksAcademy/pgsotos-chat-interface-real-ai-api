@@ -11,7 +11,7 @@ const ResponseDetails = ({ last, responses }: ResponseDetailsProps) => {
     ["Response time", last ? `${(last.responseTimeMs / 1000).toFixed(2)} s` : "—"],
     [
       "Tokens / second",
-      last && last.tokensPerSecond !== null && Number.isFinite(last.tokensPerSecond)
+      last && last.tokensPerSecond !== null
         ? last.tokensPerSecond.toFixed(1)
         : "—",
     ],

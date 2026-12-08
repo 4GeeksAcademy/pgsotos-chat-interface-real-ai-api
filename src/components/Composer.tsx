@@ -1,5 +1,6 @@
 import type { ChangeEvent, FormEvent, KeyboardEvent } from "react";
 import { SendIcon } from "@/components/icons";
+import { MAX_USER_CONTENT } from "@/lib/chatLimits";
 
 type ComposerProps = {
   value: string;
@@ -35,7 +36,7 @@ const Composer = ({ value, onChange, onSubmit, disabled }: ComposerProps) => {
         <textarea
           id="message"
           rows={2}
-          maxLength={4000}
+          maxLength={MAX_USER_CONTENT}
           value={value}
           placeholder="Ask anything..."
           onChange={(event: ChangeEvent<HTMLTextAreaElement>) =>

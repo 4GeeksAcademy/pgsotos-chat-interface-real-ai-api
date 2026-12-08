@@ -1,4 +1,9 @@
-import { isRecord } from "@/lib/guards";
+import {
+  MAX_ASSISTANT_CONTENT,
+  MAX_MESSAGES,
+  MAX_USER_CONTENT,
+} from "@/lib/chatLimits";
+import { isCount, isRecord } from "@/lib/guards";
 import type {
   ChatMessage,
   LastResponseMetrics,
@@ -14,11 +19,8 @@ export type StoredChat = {
   responses: number;
 };
 
-const isCount = (value: unknown): value is number =>
-  typeof value === "number" && Number.isFinite(value) && value >= 0;
-
 function readMessages(value: unknown): ChatMessage[] | null {
-  if (!Array.isArray(value)) return null;
+  if (!Array.isArray(value) || value.length > MAX_MESSAGES) return null;
   const messages: ChatMessage[] = [];
   const ids = new Set<string>();
   for (const item of value) {
@@ -26,7 +28,9 @@ function readMessages(value: unknown): ChatMessage[] | null {
     const { id, role, content } = item;
     if (typeof id !== "string" || id === "" || ids.has(id)) return null;
     if (role !== "user" && role !== "assistant") return null;
-    if (typeof content !== "string") return null;
+    if (typeof content !== "string" || content.trim() === "") return null;
+    const max = role === "user" ? MAX_USER_CONTENT : MAX_ASSISTANT_CONTENT;
+    if (content.length > max) return null;
     ids.add(id);
     messages.push({ id, role, content });
   }
@@ -44,7 +48,7 @@ function readLast(value: unknown): LastResponseMetrics | null | undefined {
   if (value === null) return null;
   if (!isRecord(value)) return undefined;
   const { model, responseTimeMs, tokensPerSecond } = value;
-  if (typeof model !== "string" || !isCount(responseTimeMs)) return undefined;
+  if (typeof model !== "string" || model === "" || !isCount(responseTimeMs)) return undefined;
   if (tokensPerSecond !== null && !isCount(tokensPerSecond)) return undefined;
   return { model, responseTimeMs, tokensPerSecond };
 }

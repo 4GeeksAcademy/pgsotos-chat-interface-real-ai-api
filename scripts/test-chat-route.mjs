@@ -28,8 +28,17 @@ function freePort() {
   });
 }
 
+// ---- second mock: a redirect target that records anything it receives ----
+const redirectHits = [];
+const redirectTarget = http.createServer((req, res) => {
+  redirectHits.push({ url: req.url, headers: req.headers });
+  res.writeHead(200, { "Content-Type": "application/json" });
+  res.end("{}");
+});
+
 // ---- mock Groq ----
 const received = [];
+let redirectPort = 0;
 const mock = http.createServer((req, res) => {
   let raw = "";
   req.on("data", (c) => (raw += c));
@@ -84,6 +93,9 @@ const mock = http.createServer((req, res) => {
       case "scenario:not-json":
         res.writeHead(200, { "Content-Type": "text/plain" });
         return res.end(RAW_BODY);
+      case "scenario:redirect":
+        res.writeHead(302, { Location: `http://127.0.0.1:${redirectPort}/stolen` });
+        return res.end();
       case "scenario:hang":
         return; // never answers
       default:
@@ -147,6 +159,8 @@ async function test(name, fn) {
 
 const mockPort = await freePort();
 await new Promise((r) => mock.listen(mockPort, "127.0.0.1", r));
+redirectPort = await freePort();
+await new Promise((r) => redirectTarget.listen(redirectPort, "127.0.0.1", r));
 const children = [];
 let exitCode = 1;
 try {
@@ -268,6 +282,8 @@ try {
   });
 
   const long = (n) => "a".repeat(n);
+  // user, assistant, user, ... ending with a user message (n must be odd)
+  const alternating = (n) => Array.from({ length: n }, (_, i) => ({ role: i % 2 === 0 ? "user" : "assistant", content: "m" }));
   const invalid = [
     ["non-array object", { messages: [] }],
     ["string", "hello"],
@@ -279,7 +295,8 @@ try {
     ["non-object item", ["x"]],
     ["4001 chars", user(long(4001))],
     ["last message from assistant", [{ role: "user", content: "x" }, { role: "assistant", content: "y" }]],
-    ["41 messages", Array.from({ length: 41 }, (_, i) => ({ role: i % 2 === 0 ? "user" : "assistant", content: "m" }))],
+    ["101 messages", alternating(101)],
+    ["assistant 32001 chars", [{ role: "user", content: "x" }, { role: "assistant", content: long(32001) }, { role: "user", content: "y" }]],
   ];
   for (const [name, body] of invalid) {
     await test(`invalid body: ${name} -> 400`, async () => {
@@ -295,12 +312,137 @@ try {
     const r = await post(base, "{not json", true);
     assert.equal(r.status, 400);
   });
-  await test("boundary: 4000 chars and 40 messages are accepted", async () => {
-    const a = await post(base, user(long(4000)));
-    assert.equal(a.status, 200);
-    const msgs = Array.from({ length: 40 }, (_, i) => ({ role: i % 2 === 0 ? "assistant" : "user", content: "m" }));
-    const b = await post(base, msgs);
-    assert.equal(b.status, 200);
+  await test("boundary: 4000 user chars, 41 and 100 messages are accepted", async () => {
+    assert.equal((await post(base, user(long(4000)))).status, 200);
+    assert.equal((await post(base, alternating(41))).status, 200);
+    const hundred = Array.from({ length: 100 }, (_, i) => ({ role: i % 2 === 0 ? "assistant" : "user", content: "m" }));
+    assert.equal((await post(base, hundred)).status, 200);
+  });
+  await test("boundary: assistant messages of 5000 and 32000 chars are accepted in the history", async () => {
+    for (const n of [5000, 32000]) {
+      const r = await post(base, [{ role: "user", content: "x" }, { role: "assistant", content: long(n) }, { role: "user", content: "y" }]);
+      assert.equal(r.status, 200, `${n} chars`);
+    }
+  });
+
+  const rawPost = async (headers, body, extra = {}) => {
+    const res = await fetch(`${base}/api/chat`, { method: "POST", headers, body, ...extra });
+    const text = await res.text();
+    return { status: res.status, json: JSON.parse(text) };
+  };
+  const okBody = JSON.stringify(user("hi"));
+  await test("content type: text/plain -> 415, missing -> 415, json with charset accepted", async () => {
+    received.length = 0;
+    const a = await rawPost({ "Content-Type": "text/plain" }, okBody);
+    assert.equal(a.status, 415);
+    assert.match(a.json.error, /application\/json/);
+    const b = await rawPost({}, new Blob([okBody]));
+    assert.equal(b.status, 415);
+    assert.equal(received.length, 0);
+    const c = await rawPost({ "Content-Type": "application/json; charset=utf-8" }, okBody);
+    assert.equal(c.status, 200);
+  });
+  await test("origin: mismatched -> 403, matching accepted, absent accepted", async () => {
+    received.length = 0;
+    const json = { "Content-Type": "application/json" };
+    const bad = await rawPost({ ...json, Origin: "https://evil.example" }, okBody);
+    assert.equal(bad.status, 403);
+    assert.equal(received.length, 0);
+    const badFormat = await rawPost({ ...json, Origin: "null" }, okBody);
+    assert.equal(badFormat.status, 403);
+    const good = await rawPost({ ...json, Origin: base }, okBody);
+    assert.equal(good.status, 200);
+    const none = await rawPost(json, okBody);
+    assert.equal(none.status, 200);
+  });
+  await test("body size: over the cap -> 413 with Content-Length and when streamed without it", async () => {
+    received.length = 0;
+    const json = { "Content-Type": "application/json" };
+    const big = JSON.stringify(user("a".repeat(200_001)));
+    const a = await rawPost(json, big);
+    assert.equal(a.status, 413);
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(big));
+        controller.close();
+      },
+    });
+    const b = await rawPost(json, stream, { duplex: "half" });
+    assert.equal(b.status, 413);
+    assert.equal(received.length, 0);
+  });
+
+  await test("body size: a long chunked stream without Content-Length -> 413 and the server stays responsive", async () => {
+    received.length = 0;
+    const chunk = new TextEncoder().encode("a".repeat(65_536));
+    let sent = 0;
+    const stream = new ReadableStream({
+      pull(controller) {
+        if (sent >= 50) return controller.close(); // about 3.2 MB, far over the cap
+        sent++;
+        controller.enqueue(chunk);
+      },
+    });
+    const r = await rawPost({ "Content-Type": "application/json" }, stream, { duplex: "half" });
+    assert.equal(r.status, 413);
+    assert.equal(received.length, 0);
+    const after = await post(base, user("scenario:ok"));
+    assert.equal(after.status, 200);
+    assert.equal(after.json.content, "Hello from mock");
+  });
+  await test("body size: 100 messages of 1500 chars (about 150 KB) are accepted", async () => {
+    const msgs = Array.from({ length: 100 }, (_, i) => ({ role: i % 2 === 0 ? "assistant" : "user", content: "b".repeat(1500) }));
+    const size = JSON.stringify(msgs).length;
+    assert.ok(size > 150_000 && size < 200_000, `size ${size}`);
+    const r = await post(base, msgs);
+    assert.equal(r.status, 200);
+  });
+  await test("empty body -> 400, with an empty string and with no body at all", async () => {
+    received.length = 0;
+    const a = await rawPost({ "Content-Type": "application/json" }, "");
+    assert.equal(a.status, 400);
+    const b = await rawPost({ "Content-Type": "application/json" }, undefined);
+    assert.equal(b.status, 400);
+    assert.equal(received.length, 0);
+  });
+
+  await test("upstream 302 to another port: friendly error, nothing followed, key not leaked", async () => {
+    redirectHits.length = 0;
+    const r = await post(base, user("scenario:redirect"));
+    assert.equal(r.status, 504);
+    assert.match(r.json.error, /Could not reach/);
+    assert.equal(redirectHits.length, 0, `redirect target received ${JSON.stringify(redirectHits)}`);
+    assert.ok(!JSON.stringify(redirectHits).includes(FAKE_KEY));
+  });
+
+  await test("GROQ_API_BASE_URL with ?query and #hash still reaches the mock at the right path", async () => {
+    const q = await startApp({ GROQ_API_KEY: FAKE_KEY, GROQ_API_BASE_URL: `http://127.0.0.1:${mockPort}/openai/v1/?x=1#h` }, mockPort);
+    children.push(q.child);
+    received.length = 0;
+    const r = await post(q.base, user("scenario:ok"));
+    assert.equal(r.status, 200);
+    assert.equal(received.length, 1);
+    assert.equal(received[0].url, "/openai/v1/chat/completions");
+  });
+
+  await test("GROQ_API_BASE_URL on a non-loopback host is ignored: key never leaves, friendly error", async () => {
+    const evil = await startApp({ GROQ_API_KEY: FAKE_KEY, GROQ_API_BASE_URL: "http://example.invalid/openai/v1", GROQ_TIMEOUT_MS: "3000" }, mockPort);
+    children.push(evil.child);
+    received.length = 0;
+    const r = await post(evil.base, user("scenario:ok"));
+    assert.ok(r.status === 504 || r.status === 502, `status ${r.status}`);
+    assert.match(r.json.error, /AI provider/);
+    assert.equal(received.length, 0);
+  });
+
+  await test("GROQ_API_KEY with a space -> 500 not configured, nothing reaches Groq", async () => {
+    const bad = await startApp({ GROQ_API_KEY: "bad key" }, mockPort);
+    children.push(bad.child);
+    received.length = 0;
+    const r = await post(bad.base, user("scenario:ok"));
+    assert.equal(r.status, 500);
+    assert.match(r.json.error, /not configured/);
+    assert.equal(received.length, 0);
   });
 
   await test("missing GROQ_API_KEY -> 500 not configured, nothing reaches Groq", async () => {
@@ -326,5 +468,7 @@ try {
   for (const c of children) c.kill();
   mock.closeAllConnections();
   mock.close();
+  redirectTarget.closeAllConnections();
+  redirectTarget.close();
   process.exit(exitCode);
 }

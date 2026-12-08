@@ -1,9 +1,6 @@
-import { isRecord } from "@/lib/guards";
+import { isCount, isRecord } from "@/lib/guards";
 import type { ChatApiError, ChatReply } from "@/types/chat-api";
 import type { LastResponseMetrics, UsageTotals } from "@/types/chat";
-
-const isCount = (value: unknown): value is number =>
-  typeof value === "number" && Number.isFinite(value) && value >= 0;
 
 export function isChatApiError(value: unknown): value is ChatApiError {
   return (
