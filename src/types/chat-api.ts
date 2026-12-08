@@ -9,7 +9,8 @@ export type ChatRequestBody = ChatRequestMessage[];
 /** Body of a successful POST /api/chat response. */
 export type ChatApiSuccess = {
   content: string;
-  usage: UsageTotals;
+  /** null when Groq sent a missing or malformed `usage` (tokensPerSecond is then null too). */
+  usage: UsageTotals | null;
   model: LastResponseMetrics["model"];
   latencyMs: LastResponseMetrics["responseTimeMs"];
   tokensPerSecond: LastResponseMetrics["tokensPerSecond"];

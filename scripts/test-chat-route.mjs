@@ -67,6 +67,18 @@ const mock = http.createServer((req, res) => {
         return json(200, { model: "m", choices: [{ message: { reasoning: RAW_BODY } }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } });
       case "scenario:no-usage":
         return json(200, { model: "m", choices: [{ message: { content: "hi" } }] });
+      case "scenario:usage-not-object":
+        return json(200, completion("lots"));
+      case "scenario:usage-partial":
+        return json(200, completion({ prompt_tokens: 1, completion_tokens: 2 }));
+      case "scenario:usage-negative":
+        return json(200, completion({ prompt_tokens: 1, completion_tokens: -2, total_tokens: 2, completion_time: 1 }));
+      case "scenario:usage-string":
+        return json(200, completion({ prompt_tokens: "1", completion_tokens: 1, total_tokens: 2, completion_time: 1 }));
+      case "scenario:usage-empty":
+        return json(200, completion({}));
+      case "scenario:no-model":
+        return json(200, { choices: [{ message: { content: "hi" } }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } });
       case "scenario:no-choices":
         return json(200, { model: "m", choices: [], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } });
       case "scenario:not-json":
@@ -200,7 +212,7 @@ try {
     ["400", 502, /rejected the request/],
     ["500", 502, /unavailable/],
     ["no-content", 502, /unexpected response/],
-    ["no-usage", 502, /unexpected response/],
+    ["no-model", 502, /unexpected response/],
     ["no-choices", 502, /unexpected response/],
     ["not-json", 502, /unexpected response/],
   ];
@@ -210,6 +222,20 @@ try {
       assert.equal(r.status, status);
       assert.deepEqual(Object.keys(r.json), ["error"]);
       assert.match(r.json.error, pattern);
+    });
+  }
+
+  const noUsageCases = ["no-usage", "usage-not-object", "usage-partial", "usage-negative", "usage-string", "usage-empty"];
+  for (const name of noUsageCases) {
+    await test(`upstream ${name} -> 200 with usage null and reply intact`, async () => {
+      const r = await post(base, user(`scenario:${name}`));
+      assert.equal(r.status, 200);
+      assert.deepEqual(Object.keys(r.json).sort(), ["content", "latencyMs", "model", "tokensPerSecond", "usage"]);
+      assert.equal(r.json.usage, null);
+      assert.equal(r.json.tokensPerSecond, null);
+      assert.equal(r.json.content, name === "no-usage" ? "hi" : "Hello from mock");
+      assert.equal(typeof r.json.model, "string");
+      assert.equal(typeof r.json.latencyMs, "number");
     });
   }
 

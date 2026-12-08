@@ -1,4 +1,5 @@
 import { isRecord } from "@/lib/guards";
+import type { UsageTotals } from "@/types/chat";
 import type { ChatApiSuccess } from "@/types/chat-api";
 
 function isCount(value: unknown): value is number {
@@ -19,33 +20,49 @@ function computeTokensPerSecond(
 }
 
 /**
+ * Reads the usage block. Returns null unless it is an object whose
+ * prompt_tokens, completion_tokens and total_tokens are all finite numbers
+ * >= 0 (partial data is never used to guess). completion_time is passed through.
+ */
+function parseUsage(
+  usage: unknown,
+): { totals: UsageTotals; completionTime: unknown } | null {
+  if (!isRecord(usage)) return null;
+  const { prompt_tokens, completion_tokens, total_tokens, completion_time } = usage;
+  if (!isCount(prompt_tokens) || !isCount(completion_tokens) || !isCount(total_tokens)) {
+    return null;
+  }
+  return {
+    totals: { prompt: prompt_tokens, completion: completion_tokens, total: total_tokens },
+    completionTime: completion_time,
+  };
+}
+
+/**
  * Extracts the reply, usage and metrics from a Groq chat completion.
  * Only choices[0].message.content is used; any reasoning field is ignored.
- * Returns null when the shape is unexpected.
+ * Returns null when the content or model is missing or malformed.
+ * A missing or malformed `usage` is tolerated: usage and tokensPerSecond are null.
  */
 export function parseGroqCompletion(
   body: unknown,
   latencyMs: number,
 ): ChatApiSuccess | null {
-  if (!isRecord(body) || !Array.isArray(body.choices) || !isRecord(body.usage)) {
-    return null;
-  }
+  if (!isRecord(body) || !Array.isArray(body.choices)) return null;
   const first: unknown = body.choices[0];
   if (!isRecord(first) || !isRecord(first.message)) return null;
   const content = first.message.content;
   if (typeof content !== "string" || content.trim().length === 0) return null;
-
-  const { prompt_tokens, completion_tokens, total_tokens, completion_time } = body.usage;
-  if (!isCount(prompt_tokens) || !isCount(completion_tokens) || !isCount(total_tokens)) {
-    return null;
-  }
   if (typeof body.model !== "string" || body.model.length === 0) return null;
 
+  const usage = parseUsage(body.usage);
   return {
     content,
-    usage: { prompt: prompt_tokens, completion: completion_tokens, total: total_tokens },
+    usage: usage ? usage.totals : null,
     model: body.model,
     latencyMs,
-    tokensPerSecond: computeTokensPerSecond(completion_tokens, completion_time, latencyMs),
+    tokensPerSecond: usage
+      ? computeTokensPerSecond(usage.totals.completion, usage.completionTime, latencyMs)
+      : null,
   };
 }
