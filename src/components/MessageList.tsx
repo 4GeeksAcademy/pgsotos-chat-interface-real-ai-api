@@ -10,8 +10,8 @@ type MessageListProps = {
 };
 
 const MessageList = ({ messages, thinking, error }: MessageListProps) => (
-  <div aria-live="polite" className="flex flex-col gap-4">
-    <ul className="flex flex-col gap-4">
+  <div aria-live="polite" className="mx-auto flex w-full max-w-[850px] flex-col gap-6">
+    <ul className="mx-auto flex w-full max-w-[850px] flex-col gap-6">
       {messages.map((message) => (
         <MessageItem key={message.id} message={message} />
       ))}

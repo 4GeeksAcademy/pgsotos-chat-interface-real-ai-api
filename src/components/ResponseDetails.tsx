@@ -18,15 +18,16 @@ const ResponseDetails = ({ last, responses }: ResponseDetailsProps) => {
     ["Responses", String(responses)],
   ];
   return (
-    <div>
-      <h3 className="text-sm font-semibold text-slate-900">Last reply</h3>
-      <dl className="mt-2 divide-y divide-slate-200 text-sm">
+    <div className="mt-[35px]">
+      <h3 className="text-sm font-semibold">Last reply</h3>
+      <dl>
         {rows.map(([label, value]) => (
-          <div key={label} className="flex justify-between gap-3 py-2">
-            <dt className="text-slate-600">{label}</dt>
-            <dd className="break-all text-right font-medium text-slate-900">
-              {value}
-            </dd>
+          <div
+            key={label}
+            className="mt-5 flex items-center justify-between gap-3 text-xs"
+          >
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="font-semibold break-all text-right">{value}</dd>
           </div>
         ))}
       </dl>

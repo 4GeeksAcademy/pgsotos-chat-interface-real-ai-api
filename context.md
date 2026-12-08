@@ -60,3 +60,6 @@ The generated code is kept verbatim in `docs/v0-output.md` (not compiled). v0 ex
 - **Fixed:** the model name was hard-coded as "GPT-5.4 mini"; it now comes from the API response. The usage panel is split into session totals and last-reply metrics. A reply without `usage` no longer throws. The clear button uses the label the assignment gives ("Borrar conversación").
 - **Removed:** invented branding and status text ("thread.", "AI WORKSPACE", "LIVE SESSION", "Your session is ready"). The progress bar with an inline `style` became a `<progress>` element.
 - **API contract:** v0 guessed `{ text, usage: { prompt, completion, total, responseTime, tokensPerSecond } }`. The real contract is defined in stage 3 and the client follows it.
+
+### Visual styles
+The v0 ZIP (`app/globals.css`, `app/layout.tsx`) was used only as a visual reference. Its palette (teal primary `#285f68`), Geist fonts and layout proportions were rebuilt with Tailwind utilities. Not ported: `components/ui/*` (shadcn), `lucide-react`, `@vercel/analytics`, the `ai` SDK route that calls `openai/gpt-5.4-mini` (the real route is built in stage 3 with manual `fetch`), and invented status copy.

@@ -1,3 +1,4 @@
+import { SparklesIcon } from "@/components/icons";
 import type { ChatMessage } from "@/types/chat";
 
 type MessageItemProps = { message: ChatMessage };
@@ -5,19 +6,31 @@ type MessageItemProps = { message: ChatMessage };
 const MessageItem = ({ message }: MessageItemProps) => {
   const isUser = message.role === "user";
   return (
-    <li className={`flex flex-col gap-1 ${isUser ? "items-end" : "items-start"}`}>
-      <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-        {isUser ? "You" : "Assistant"}
-      </span>
-      <p
-        className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-4 py-2 text-sm leading-relaxed ${
-          isUser
-            ? "rounded-br-sm bg-indigo-700 text-white"
-            : "rounded-bl-sm border border-slate-200 bg-slate-100 text-slate-900"
+    <li className={`flex gap-3 ${isUser ? "flex-row-reverse" : ""}`}>
+      <span
+        aria-hidden="true"
+        className={`flex size-[34px] flex-none items-center justify-center rounded-full text-xs font-bold text-primary ${
+          isUser ? "bg-secondary" : "bg-accent"
         }`}
       >
-        {message.content}
-      </p>
+        {isUser ? "Y" : <SparklesIcon className="size-[15px]" />}
+      </span>
+      <div
+        className={`flex min-w-0 max-w-[90%] flex-col gap-1.5 ${isUser ? "items-end" : "items-start"}`}
+      >
+        <span className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase">
+          {isUser ? "You" : "Assistant"}
+        </span>
+        <p
+          className={`rounded-xl px-4 py-[13px] text-sm leading-relaxed break-words whitespace-pre-wrap ${
+            isUser
+              ? "bg-secondary text-foreground"
+              : "bg-accent text-foreground"
+          }`}
+        >
+          {message.content}
+        </p>
+      </div>
     </li>
   );
 };

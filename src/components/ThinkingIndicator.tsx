@@ -3,9 +3,11 @@ import { SparklesIcon } from "@/components/icons";
 const ThinkingIndicator = () => (
   <div
     role="status"
-    className="flex items-center gap-2 text-sm text-slate-600"
+    className="flex items-center gap-2.5 text-[13px] text-muted-foreground"
   >
-    <SparklesIcon className="size-4 animate-pulse text-indigo-700 motion-reduce:animate-none" />
+    <span className="flex size-[34px] items-center justify-center rounded-full bg-accent text-primary">
+      <SparklesIcon className="size-[15px] animate-pulse motion-reduce:animate-none" />
+    </span>
     Thinking…
   </div>
 );
