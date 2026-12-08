@@ -18,7 +18,7 @@ Commit: 7e434cf docs: add context.md and kanban plan for stage 0
 
 ## Stage 1 — Setup
 Output: Next.js project, `.env.example` without secrets, base folders
-Commit: pending
+Commit: fd551ac chore: scaffold Next.js 16 project with env example
 
 ### To do
 
@@ -36,15 +36,15 @@ Output: static chat layout with message list, input and token stats panel
 Commit: pending
 
 ### To do
-- [ ] T2.1 Generate the initial layout with v0 — prompt recorded in `context.md`; output exported to the project
-- [ ] T2.2 Adapt the generated code — only Tailwind and React, no unused dependency added to `package.json`
-- [ ] T2.3 Build the static chat UI — message list, text field, send button and a stats sidebar with placeholder values
-- [ ] T2.4 Responsive check at 375/768/1280 — no horizontal overflow, one h1
-- [ ] T2.5 Pass lint and build — `npm run lint` and `npm run build` exit 0
 
 ### Doing
 
 ### Done
+- [x] T2.1 Generate the initial layout with v0 — the developer generated it at v0.dev and pasted `app/page.tsx` and `components/chat-workspace.tsx`; kept verbatim in `docs/v0-output.md`; prompt and the list of changes recorded in `context.md`. v0 did not export `components/ui/*` or its stylesheet, and the MCP of v0 could not be used in this session
+- [x] T2.2 Adapt the generated code — `package.json` and `package-lock.json` unchanged (`git diff` is empty), dependencies are still `next`, `react`, `react-dom`; grep of `src` finds no `lucide`, `radix`, `style=`, `any`, `as`, `console.`, `eslint-disable`, `NEXT_PUBLIC`, `fetch(` or `localStorage`; the shadcn `ui/*` imports, icons and custom CSS classes became Tailwind and inline SVGs
+- [x] T2.3 Build the static chat UI — 10 components plus `icons.tsx` (11 files in `src/components`, largest 60 lines), `src/types/chat.ts`, sample data in `src/lib/sampleChat.ts` (to delete in stage 4); 375px and 1280px screenshots reviewed: user and assistant messages differ by label, alignment and colour, usage panel shows total 600 with a `<progress>` and the last-reply rows; clear button reads "Borrar conversación"; the agent's Playwright run recorded 20 same-origin requests and none to `/api/chat` or an external host
+- [x] T2.4 Responsive check at 375/768/1280 — `scrollWidth` equals the viewport at the three widths, exactly one h1, one `main`, one `section`, one `aside`; at 375 the usage panel sits below the conversation, from lg it is a second column; Enter does not add a newline and Shift+Enter does; send is disabled when empty
+- [x] T2.5 Pass lint and build — `npm run lint`, `npm run build`, `npx tsc --noEmit` exit 0 (lead re-run); `globals.css` no longer has the dark-mode override or Arial, `layout.tsx` no longer loads an unused font
 
 ## Stage 3 — Groq client (server route)
 Output: `src/app/api/chat/route.ts` calling Groq with `fetch`

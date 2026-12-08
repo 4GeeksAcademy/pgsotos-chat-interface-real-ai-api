@@ -44,6 +44,19 @@ A client stakeholder (and the tech lead) who wants to try a model and see what h
 
 Streaming responses, user accounts, server-side conversation storage, and a polished visual design.
 
-## v0 prompt
+## v0 prompt and output
 
-Recorded in stage 2 when the layout is generated.
+The developer generated the initial layout at v0.dev with this prompt (suggested by the lead; the exact text typed in v0 was not re-checked):
+
+> A chat interface in React/Next.js with Tailwind: a scrollable message history where user and AI messages look different, a text field with a send button at the bottom, a 'thinking…' indicator, a clear conversation button, and a sidebar with token usage stats (prompt, completion and total tokens) plus model name, response time and tokens per second.
+
+The generated code is kept verbatim in `docs/v0-output.md` (not compiled). v0 exported `app/page.tsx` and `components/chat-workspace.tsx`; the shadcn-style `components/ui/*` files and the stylesheet with its custom classes were not exported.
+
+## What changed from the v0 output
+
+- **Kept:** the overall structure (conversation column plus a usage sidebar), the usage panel fields (total, prompt, completion, model, response time, tokens per second, number of responses), the "thinking…" status, an error alert, suggestion buttons on the empty state, Enter to send and Shift+Enter for a new line, `aria-live` on the message list, aborting the pending request on clear, and `maxLength` on the input.
+- **Replaced:** the `components/ui/*` imports, `lucide-react` and the custom CSS classes became plain Tailwind and a few inline SVG icons, so no dependency is added.
+- **Split:** one 100-line file became small components (one per file) plus a `useChat` hook, as the assignment asks.
+- **Fixed:** the model name was hard-coded as "GPT-5.4 mini"; it now comes from the API response. The usage panel is split into session totals and last-reply metrics. A reply without `usage` no longer throws. The clear button uses the label the assignment gives ("Borrar conversación").
+- **Removed:** invented branding and status text ("thread.", "AI WORKSPACE", "LIVE SESSION", "Your session is ready"). The progress bar with an inline `style` became a `<progress>` element.
+- **API contract:** v0 guessed `{ text, usage: { prompt, completion, total, responseTime, tokensPerSecond } }`. The real contract is defined in stage 3 and the client follows it.
