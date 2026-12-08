@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isChatApiError, readChatReply } from "@/lib/chatApiGuards";
+import { clearChat, loadChat, saveChat } from "@/lib/chatStorage";
 import type { ChatReply, ChatRequestBody } from "@/types/chat-api";
 import type {
   ChatMessage,
@@ -22,6 +23,8 @@ export type UseChat = {
   totals: UsageTotals;
   last: LastResponseMetrics | null;
   responses: number;
+  /** False until the saved conversation has been read after mount. */
+  loaded: boolean;
   send: (text: string) => Promise<void>;
   clear: () => void;
 };
@@ -58,6 +61,7 @@ export function useChat(): UseChat {
   const [totals, setTotals] = useState<UsageTotals>(ZERO_TOTALS);
   const [last, setLast] = useState<LastResponseMetrics | null>(null);
   const [responses, setResponses] = useState(0);
+  const [loaded, setLoaded] = useState(false);
   // Refs mirror state so handlers always read the latest value synchronously.
   const messagesRef = useRef<ChatMessage[]>([]);
   const controllerRef = useRef<AbortController | null>(null);
@@ -112,7 +116,37 @@ export function useChat(): UseChat {
     [append],
   );
 
+  // Load once on mount. The first render stays empty (matches the server);
+  // the saved state is applied here, together with `loaded`, in one batch.
+  useEffect(() => {
+    const saved = loadChat();
+    if (saved !== null) {
+      messagesRef.current = saved.messages;
+      // New ids continue after the highest loaded "msg-N" so they never collide.
+      counterRef.current = saved.messages.reduce((max, { id }) => {
+        const n = /^msg-(\d+)$/.exec(id);
+        return n === null ? max : Math.max(max, Number(n[1]));
+      }, 0);
+      /* eslint-disable react-hooks/set-state-in-effect --
+         Reading localStorage during render would break hydration, so the
+         saved state can only enter after mount. */
+      setMessages(saved.messages);
+      setTotals(saved.totals);
+      setLast(saved.last);
+      setResponses(saved.responses);
+    }
+    setLoaded(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
+
+  // Save after every change, but never before the load has finished.
+  useEffect(() => {
+    if (!loaded) return;
+    saveChat({ messages, totals, last, responses });
+  }, [loaded, messages, totals, last, responses]);
+
   const clear = useCallback(() => {
+    clearChat();
     controllerRef.current?.abort();
     controllerRef.current = null;
     messagesRef.current = [];
@@ -132,5 +166,15 @@ export function useChat(): UseChat {
     [],
   );
 
-  return { messages, thinking, error, totals, last, responses, send, clear };
+  return {
+    messages,
+    thinking,
+    error,
+    totals,
+    last,
+    responses,
+    loaded,
+    send,
+    clear,
+  };
 }

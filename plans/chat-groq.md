@@ -64,6 +64,7 @@ Commit: 2d6c58b
 - [x] T3.7 Live smoke call with the developer's key — one real call through `next dev` to `qwen/qwen3.8-27b` returned HTTP 200 with the expected fields, usage 19/2/21, 521 ms, about 116 tokens per second, reply "ok"; the key came from `.env.local` read by Next and was never printed. The lead did not repeat the call to save quota
 - [x] T3.8 Prove the key is not in the client bundle — after `rm -rf .next && npm run build` (lead re-run) `.next/static` has 0 files with `GROQ_API_KEY` and 0 with `gsk_`; a search of the repo for the key value outside `.env.local` finds 0 files; no `NEXT_PUBLIC_` use in code; `lint`, `tsc`, `build` exit 0
 - [x] T3.1 Define types — `src/types/chat-api.ts` with `ChatRequestMessage`, `ChatRequestBody`, `ChatApiSuccess`, `ChatApiError`, `ChatApiResponse`, reusing `UsageTotals` and `LastResponseMetrics`; no `any` and no `as` in `src` or `scripts`
+- [x] T3.9 Return the reply when `usage` is missing (revision after stage 5, commit in the log as "return the reply with null usage") — `parseGroqCompletion` still requires non-empty content and model (502 otherwise) but a missing or malformed `usage` now gives 200 with `usage: null` and `tokensPerSecond: null`, nothing guessed from partial data; `ChatApiSuccess.usage` is `UsageTotals | null`; `npm run test:route` now has 37 cases (lead re-run exit 0) and the agent showed it exits 1 when an assertion is broken
 
 ## Stage 4 — Chat state and conversation
 Output: working chat against the route, with loading and error states
@@ -84,7 +85,7 @@ Commit: f7de9eb
 
 ## Stage 5 — Token usage and metrics
 Output: usage panel with session totals and extra metrics
-Commit: pending
+Commit: 75ac145
 
 ### To do
 
@@ -102,16 +103,16 @@ Output: history and totals survive a page reload, with a clear button
 Commit: pending
 
 ### To do
-- [ ] T6.1 Load from `localStorage` in `useEffect` on mount — after a reload the messages and totals are back
-- [ ] T6.2 Save after every change — storage holds the latest messages and usage totals
-- [ ] T6.3 Do not wipe storage on first render — a reload with saved data keeps it (the save effect does not run before the load)
-- [ ] T6.4 "Borrar conversación" button — clears state and the storage key, the UI returns to the empty state
-- [ ] T6.5 Survive corrupt storage — invalid JSON is ignored without crashing
-- [ ] T6.6 Lint, build and reload test — all exit 0
 
 ### Doing
 
 ### Done
+- [x] T6.2 Save after every change — a second effect calls `saveChat` after every change to messages, totals, last or responses; an empty conversation is stored as nothing (key removed), consistently in save and clear
+- [x] T6.3 Do not wipe storage on first render — the save effect returns until `loaded` is true, and the load and `loaded` are set in one batch, so the first empty render never overwrites saved data; a second reload keeps it; the id counter resumes from the highest saved `msg-N` (ids msg-1 to msg-6, no duplicates, no key warnings); no hydration warnings with or without saved data
+- [x] T6.4 "Borrar conversación" button — "Borrar conversación" calls `clear()`, which removes the storage key, resets state and aborts any request in flight; after it a reload shows the empty state; the empty state renders only when `loaded && messages.length === 0`, so a saved chat never flashes the suggestions
+- [x] T6.5 Survive corrupt storage — `src/lib/chatStorage.ts` guards every storage call with try/catch and validates the parsed JSON (bad JSON, wrong shape, bad role, non-string content, empty or duplicate ids, negative or non-finite counts); 5 corrupt cases each show the empty state, drop the entry, log nothing and allow sending; `setItem` or all storage methods throwing do not crash the chat
+- [x] T6.6 Lint, build and reload test — `npm run lint`, `npm run build`, `npm run test:route` exit 0 and `npx tsc --noEmit` exit 0 after the build (lead re-run on the whole tree; tsc exits 2 if `.next/types` was just deleted); mock-only browser test, no real API calls; `scrollWidth` equals the viewport at 375, 768 and 1280; key not in the repo outside `.env.local` and 0 matches in `.next/static`. One scoped `eslint-disable react-hooks/set-state-in-effect` with a reason in `useChat.ts`, the only one in `src`
+- [x] T6.1 Load from `localStorage` in `useEffect` on mount — mount `useEffect` in `useChat` calls `loadChat()` and restores messages, totals, last reply and responses; after a real `page.reload` the messages and panel text are identical and the stored value is byte-identical; a new tab of the same context shows the same chat (Playwright against a mock, `next dev` in StrictMode)
 
 ## Stage 7 — Quality, review and delivery
 Output: reviewed repo, public, merged to `main`

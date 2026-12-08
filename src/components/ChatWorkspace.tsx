@@ -11,8 +11,17 @@ import { useChat } from "@/hooks/useChat";
 
 const ChatWorkspace = () => {
   const [draft, setDraft] = useState("");
-  const { messages, thinking, error, totals, last, responses, send, clear } =
-    useChat();
+  const {
+    messages,
+    thinking,
+    error,
+    totals,
+    last,
+    responses,
+    loaded,
+    send,
+    clear,
+  } = useChat();
 
   const submit = (text: string) => {
     setDraft("");
@@ -29,10 +38,11 @@ const ChatWorkspace = () => {
         >
           <ConversationHeader onClear={clear} />
           <div className="min-h-[310px] flex-1 overflow-y-auto px-12 py-9 max-[1100px]:px-7 max-[760px]:px-5 max-[760px]:py-6">
-            {messages.length === 0 ? (
-              <EmptyState onSelectSuggestion={submit} />
-            ) : (
+            {messages.length > 0 ? (
               <MessageList messages={messages} thinking={thinking} error={error} />
+            ) : (
+              // Wait for the load effect so saved chats do not flash the suggestions.
+              loaded && <EmptyState onSelectSuggestion={submit} />
             )}
           </div>
           <Composer
