@@ -33,7 +33,7 @@ Commit: fd551ac chore: scaffold Next.js 16 project with env example
 
 ## Stage 2 — Layout from v0
 Output: static chat layout with message list, input and token stats panel
-Commit: pending
+Commit: 37bd007
 
 ### To do
 
@@ -52,18 +52,18 @@ Output: `src/app/api/chat/route.ts` calling Groq with `fetch`
 Commit: pending
 
 ### To do
-- [ ] T3.1 Define types — `ChatMessage`, `Usage`, `ChatApiResponse` in `src/types`, no `any`
-- [ ] T3.2 Server route that calls Groq with manual `fetch` — `Authorization: Bearer` from `process.env.GROQ_API_KEY` and `Content-Type: application/json`, no SDK
-- [ ] T3.3 Validate the request body — rejects a non-array, bad roles, empty content and oversized input with a 400 and a readable message
-- [ ] T3.4 Map upstream errors to friendly messages — 401, 429, 5xx and network failure return a readable message and never the key or the raw upstream body
-- [ ] T3.5 Return reply, usage and metrics — response has content, prompt/completion/total tokens, model name, latency in ms and tokens per second
-- [ ] T3.6 Test the route against a mock upstream — success, 401, 429, 500 and timeout cases, with the request headers and body asserted
-- [ ] T3.7 Live smoke call with the developer's key — one real call to `qwen/qwen3.8-27b` succeeds and returns `usage` (key read from the environment, never printed)
-- [ ] T3.8 Prove the key is not in the client bundle — grep of `.next/static` finds neither the key nor `GROQ_API_KEY`; lint and build exit 0
 
 ### Doing
 
 ### Done
+- [x] T3.2 Server route that calls Groq with manual `fetch` — `src/app/api/chat/route.ts` (30 lines) plus `src/lib/groqClient.ts`: global `fetch` to `{base}/chat/completions` with `Authorization: Bearer` and `Content-Type: application/json`, key from `process.env.GROQ_API_KEY` read per request, no SDK, `package.json` dependencies unchanged (only the `test:route` script was added)
+- [x] T3.3 Validate the request body — `src/lib/chatRequest.ts`: non-array, bad or missing role, empty or non-string content, 4001 chars, last message from assistant, 41 messages and malformed JSON return 400 with a readable message; 4000 chars and 40 messages are accepted (covered by the test script)
+- [x] T3.4 Map upstream errors to friendly messages — `src/lib/groqErrors.ts`: 401 and 403 give 502 key rejected, 429 stays 429, other 4xx and 5xx give 502, timeout and network give 504, client abort 499; the test script asserts no response contains the fake key, the raw upstream body or the reasoning text
+- [x] T3.5 Return reply, usage and metrics — response is `{ content, usage: { prompt, completion, total }, model, latencyMs, tokensPerSecond }`; content comes only from `choices[0].message.content`; tokens per second uses Groq `completion_time` and falls back to measured time, null when there are no completion tokens
+- [x] T3.6 Test the route against a mock upstream — `npm run test:route` (31 cases, lead re-run exit 0): mock Groq on `node:http` against `next start`, headers and body asserted, success, 401, 403, 429, 400, 500, malformed 200 bodies, hang, unreachable, client abort, missing key; the agent showed it fails with exit 1 when an assertion is broken on purpose. Weak point: the abort case only checks that the client fetch rejects
+- [x] T3.7 Live smoke call with the developer's key — one real call through `next dev` to `qwen/qwen3.8-27b` returned HTTP 200 with the expected fields, usage 19/2/21, 521 ms, about 116 tokens per second, reply "ok"; the key came from `.env.local` read by Next and was never printed. The lead did not repeat the call to save quota
+- [x] T3.8 Prove the key is not in the client bundle — after `rm -rf .next && npm run build` (lead re-run) `.next/static` has 0 files with `GROQ_API_KEY` and 0 with `gsk_`; a search of the repo for the key value outside `.env.local` finds 0 files; no `NEXT_PUBLIC_` use in code; `lint`, `tsc`, `build` exit 0
+- [x] T3.1 Define types — `src/types/chat-api.ts` with `ChatRequestMessage`, `ChatRequestBody`, `ChatApiSuccess`, `ChatApiError`, `ChatApiResponse`, reusing `UsageTotals` and `LastResponseMetrics`; no `any` and no `as` in `src` or `scripts`
 
 ## Stage 4 — Chat state and conversation
 Output: working chat against the route, with loading and error states
