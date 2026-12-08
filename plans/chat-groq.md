@@ -57,7 +57,7 @@ Commit: pending
 - [ ] T3.4 Map upstream errors to friendly messages — 401, 429, 5xx and network failure return a readable message and never the key or the raw upstream body
 - [ ] T3.5 Return reply, usage and metrics — response has content, prompt/completion/total tokens, model name, latency in ms and tokens per second
 - [ ] T3.6 Test the route against a mock upstream — success, 401, 429, 500 and timeout cases, with the request headers and body asserted
-- [ ] T3.7 Live smoke call with the developer's key — one real call succeeds and the Llama model id is confirmed on the models endpoint (key read from the environment, never printed)
+- [ ] T3.7 Live smoke call with the developer's key — one real call to `qwen/qwen3.8-27b` succeeds and returns `usage` (key read from the environment, never printed)
 - [ ] T3.8 Prove the key is not in the client bundle — grep of `.next/static` finds neither the key nor `GROQ_API_KEY`; lint and build exit 0
 
 ### Doing
